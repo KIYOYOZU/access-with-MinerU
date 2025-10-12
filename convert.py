@@ -286,7 +286,9 @@ def wait_for_completion(batch_id: str) -> Optional[List[Dict]]:
                 return None
 
             if all_done:
-                print(f"✅ 解析完成 (耗时 {int(elapsed)} 秒)")
+                # 重新计算最终耗时
+                final_elapsed = time.time() - start_time
+                print(f"✅ 解析完成 (耗时 {int(final_elapsed)} 秒)")
                 return extract_results
 
             check_count += 1
