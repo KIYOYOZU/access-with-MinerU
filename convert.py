@@ -67,7 +67,7 @@ CONFIG = {
     "is_ocr": True,
     "enable_formula": True,
     "enable_table": True,
-    "check_interval": 10,
+    "check_interval": 3,         # 状态检查间隔（秒）- 缩短以获得更准确的时间
     "max_wait_time": 3600,
     "max_retries": 3,
     "retry_delay": 5,
@@ -259,7 +259,7 @@ def wait_for_completion(batch_id: str) -> Optional[List[Dict]]:
 
             if not extract_results:
                 check_count += 1
-                if check_count % 6 == 0:  # 每分钟提示一次
+                if check_count % 20 == 0:  # 每分钟提示一次
                     print(f"⏳ 仍在等待... (已等待 {int(elapsed)} 秒)")
                 time.sleep(CONFIG["check_interval"])
                 continue
@@ -292,7 +292,7 @@ def wait_for_completion(batch_id: str) -> Optional[List[Dict]]:
                 return extract_results
 
             check_count += 1
-            if check_count % 6 == 0:
+            if check_count % 20 == 0:
                 print(f"⏳ 解析中... (已等待 {int(elapsed)} 秒)")
 
             time.sleep(CONFIG["check_interval"])
