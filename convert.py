@@ -4,66 +4,28 @@ MinerU PDF to Markdown Converter - 优化版
 自动扫描指定目录的所有 PDF 文件并转换为 Markdown
 """
 
+from __future__ import annotations
+
+import argparse
+import glob
 import os
 import sys
 import time
-import glob
-import requests
 import zipfile
 from pathlib import Path
-from typing import Optional, Dict, List
+from typing import Dict, List, Optional, Sequence
 
+import requests
 
-# ==================== 配置区域 ====================
+from config import AppConfig, ConfigError, load_app_config
+from translation import run_translate_command
 
-def load_env_config() -> Dict[str, Optional[str]]:
-    """从 .env 文件加载配置"""
-    config = {
-        'api_token': None,
-        'pdf_dir': '.',
-        'output_dir': '.'
-    }
-
-    env_path = os.path.join(os.path.dirname(__file__), '.env')
-    if not os.path.exists(env_path):
-        return config
-
-    try:
-        with open(env_path, 'r', encoding='utf-8') as f:
-            for line in f:
-                line = line.strip()
-                if not line or line.startswith('#'):
-                    continue
-
-                if line.startswith('MINERU_API_TOKEN='):
-                    token = line.split('=', 1)[1].strip()
-                    if token:
-                        config['api_token'] = token
-                elif line.startswith('PDF_DIR='):
-                    pdf_dir = line.split('=', 1)[1].strip()
-                    if pdf_dir:
-                        config['pdf_dir'] = pdf_dir
-                elif line.startswith('OUTPUT_DIR='):
-                    output_dir = line.split('=', 1)[1].strip()
-                    if output_dir:
-                        config['output_dir'] = output_dir
-    except Exception as e:
-        print(f"⚠️  警告: 读取 .env 文件失败: {e}")
-
-    return config
-
-
-# 加载配置
-env_config = load_env_config()
-API_TOKEN = env_config['api_token']
-PDF_DIR = env_config['pdf_dir']
-OUTPUT_DIR = os.path.join(env_config['output_dir'], 'output')
 
 # MinerU API 配置
 BASE_URL = "https://mineru.net/api/v4"
 
 # 转换配置
-CONFIG = {
+CONFIG: Dict[str, int | bool] = {
     "is_ocr": True,
     "enable_formula": True,
     "enable_table": True,
@@ -75,6 +37,36 @@ CONFIG = {
 
 
 # ==================== 辅助函数 ====================
+
+def safe_request(func, *args, **kwargs) -> Optional[requests.Response]:
+    """带重试的安全请求"""
+    max_retries = kwargs.pop('max_retries', CONFIG['max_retries'])
+    retry_delay = kwargs.pop('retry_delay', CONFIG['retry_delay'])
+
+    for attempt in range(max_retries):
+        try:
+            response = func(*args, **kwargs)
+            return response
+        except requests.exceptions.Timeout:
+            if attempt < max_retries - 1:
+                print(f"⚠️  请求超时，{retry_delay}秒后重试 ({attempt + 1}/{max_retries})...")
+                time.sleep(retry_delay)
+            else:
+                print(f"❌ 请求超时，已重试 {max_retries} 次")
+                return None
+        except requests.exceptions.ConnectionError:
+            if attempt < max_retries - 1:
+                print(f"⚠️  网络连接失败，{retry_delay}秒后重试 ({attempt + 1}/{max_retries})...")
+                time.sleep(retry_delay)
+            else:
+                print(f"❌ 网络连接失败，已重试 {max_retries} 次")
+                return None
+        except Exception as e:
+            print(f"❌ 请求异常: {e}")
+            return None
+
+    return None
+
 
 def validate_pdf_file(pdf_path: str) -> bool:
     """验证 PDF 文件是否有效"""
@@ -114,39 +106,7 @@ def detect_language(filename: str) -> str:
     return "ch"
 
 
-def safe_request(func, *args, **kwargs) -> Optional[requests.Response]:
-    """带重试的安全请求"""
-    max_retries = kwargs.pop('max_retries', CONFIG['max_retries'])
-    retry_delay = kwargs.pop('retry_delay', CONFIG['retry_delay'])
-
-    for attempt in range(max_retries):
-        try:
-            response = func(*args, **kwargs)
-            return response
-        except requests.exceptions.Timeout:
-            if attempt < max_retries - 1:
-                print(f"⚠️  请求超时，{retry_delay}秒后重试 ({attempt + 1}/{max_retries})...")
-                time.sleep(retry_delay)
-            else:
-                print(f"❌ 请求超时，已重试 {max_retries} 次")
-                return None
-        except requests.exceptions.ConnectionError:
-            if attempt < max_retries - 1:
-                print(f"⚠️  网络连接失败，{retry_delay}秒后重试 ({attempt + 1}/{max_retries})...")
-                time.sleep(retry_delay)
-            else:
-                print(f"❌ 网络连接失败，已重试 {max_retries} 次")
-                return None
-        except Exception as e:
-            print(f"❌ 请求异常: {e}")
-            return None
-
-    return None
-
-
-# ==================== 主要功能函数 ====================
-
-def upload_pdf(pdf_path: str) -> Optional[str]:
+def upload_pdf(pdf_path: str, api_token: str) -> Optional[str]:
     """上传 PDF 并创建解析任务"""
     if not validate_pdf_file(pdf_path):
         return None
@@ -156,7 +116,7 @@ def upload_pdf(pdf_path: str) -> Optional[str]:
 
     headers = {
         "Content-Type": "application/json",
-        "Authorization": f"Bearer {API_TOKEN}"
+        "Authorization": f"Bearer {api_token}"
     }
 
     request_data = {
@@ -218,11 +178,11 @@ def upload_pdf(pdf_path: str) -> Optional[str]:
         return None
 
 
-def wait_for_completion(batch_id: str) -> Optional[List[Dict]]:
+def wait_for_completion(batch_id: str, api_token: str) -> Optional[List[Dict]]:
     """等待解析完成"""
     headers = {
         "Content-Type": "application/json",
-        "Authorization": f"Bearer {API_TOKEN}"
+        "Authorization": f"Bearer {api_token}"
     }
 
     start_time = time.time()
@@ -367,7 +327,7 @@ def download_result(zip_url: str, output_dir: str, original_file_name: str) -> b
         return False
 
 
-def convert_pdf(pdf_path: str) -> bool:
+def convert_pdf(pdf_path: str, api_token: str, output_dir: str) -> bool:
     """转换单个 PDF 文件"""
     original_filename = os.path.basename(pdf_path)
 
@@ -376,13 +336,13 @@ def convert_pdf(pdf_path: str) -> bool:
     print(f"{'='*60}")
 
     # 上传
-    batch_id = upload_pdf(pdf_path)
+    batch_id = upload_pdf(pdf_path, api_token)
     if not batch_id:
         print(f"💔 转换失败: {original_filename}")
         return False
 
     # 等待完成
-    results = wait_for_completion(batch_id)
+    results = wait_for_completion(batch_id, api_token)
     if not results:
         print(f"💔 转换失败: {original_filename}")
         return False
@@ -396,7 +356,7 @@ def convert_pdf(pdf_path: str) -> bool:
                 print(f"❌ 未获取到下载链接")
                 return False
 
-            if not download_result(zip_url, OUTPUT_DIR, original_filename):
+            if not download_result(zip_url, output_dir, original_filename):
                 print(f"💔 转换失败: {original_filename}")
                 return False
 
@@ -404,41 +364,52 @@ def convert_pdf(pdf_path: str) -> bool:
     return True
 
 
-def main():
-    """主函数"""
+# ==================== CLI 命令实现 ====================
+
+def _normalize_path(path: str) -> str:
+    return os.path.abspath(os.path.expanduser(path))
+
+
+def run_convert_command(config: AppConfig, args) -> int:
+    mineru_config = config.mineru
+
     print("\n" + "="*60)
     print("MinerU PDF to Markdown Converter")
     print("="*60)
 
-    # 验证 API Token
-    if not API_TOKEN:
+    api_token = mineru_config.api_token
+    if not api_token:
         print("\n❌ 错误: 未设置 API Token")
         print("请在 .env 文件中设置 MINERU_API_TOKEN")
-        sys.exit(1)
+        return 1
+
+    pdf_dir = _normalize_path(mineru_config.pdf_dir or '.')
+    output_root = _normalize_path(mineru_config.output_dir or '.')
+    output_dir = os.path.join(output_root, 'output')
 
     # 验证 PDF 目录
-    if not os.path.exists(PDF_DIR):
-        print(f"\n❌ 错误: PDF 目录不存在: {PDF_DIR}")
-        sys.exit(1)
+    if not os.path.exists(pdf_dir):
+        print(f"\n❌ 错误: PDF 目录不存在: {pdf_dir}")
+        return 1
 
-    if not os.path.isdir(PDF_DIR):
-        print(f"\n❌ 错误: PDF 路径不是目录: {PDF_DIR}")
-        sys.exit(1)
+    if not os.path.isdir(pdf_dir):
+        print(f"\n❌ 错误: PDF 路径不是目录: {pdf_dir}")
+        return 1
 
     # 查找 PDF 文件
-    pdf_pattern = os.path.join(PDF_DIR, "*.pdf")
+    pdf_pattern = os.path.join(pdf_dir, "*.pdf")
     pdf_files = glob.glob(pdf_pattern)
 
     # 过滤掉已存在的输出文件
     pdf_files = [f for f in pdf_files if not os.path.basename(f).endswith('_origin.pdf')]
 
     if not pdf_files:
-        print(f"\n❌ 在目录中未找到 PDF 文件: {PDF_DIR}")
-        sys.exit(1)
+        print(f"\n❌ 在目录中未找到 PDF 文件: {pdf_dir}")
+        return 1
 
     # 显示配置信息
-    print(f"\n📁 PDF 目录: {PDF_DIR}")
-    print(f"📁 输出目录: {OUTPUT_DIR}")
+    print(f"\n📁 PDF 目录: {pdf_dir}")
+    print(f"📁 输出目录: {output_dir}")
     print(f"\n📄 找到 {len(pdf_files)} 个 PDF 文件:")
     for i, pdf in enumerate(pdf_files, 1):
         file_size = os.path.getsize(pdf) / 1024 / 1024
@@ -451,12 +422,12 @@ def main():
 
     success_count = 0
     failed_count = 0
-    failed_files = []
+    failed_files: List[str] = []
 
     for idx, pdf_file in enumerate(pdf_files, 1):
         print(f"\n[{idx}/{len(pdf_files)}]")
 
-        if convert_pdf(pdf_file):
+        if convert_pdf(pdf_file, api_token, output_dir):
             success_count += 1
         else:
             failed_count += 1
@@ -477,12 +448,59 @@ def main():
 
     print(f"{'='*60}\n")
 
-    sys.exit(0 if failed_count == 0 else 1)
+    return 0 if failed_count == 0 else 1
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="MinerU CLI 工具",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+
+    subparsers = parser.add_subparsers(dest="command")
+
+    convert_parser = subparsers.add_parser(
+        "convert",
+        help="批量转换 PDF 到 Markdown",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    convert_parser.set_defaults(handler=run_convert_command)
+
+    translate_parser = subparsers.add_parser(
+        "translate",
+        help="执行翻译工作流",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    translate_parser.set_defaults(handler=run_translate_command)
+
+    # 默认使用 convert 命令
+    parser.set_defaults(handler=run_convert_command)
+
+    return parser
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    try:
+        config = load_app_config()
+    except ConfigError as exc:
+        print(f"\n❌ 错误: {exc}")
+        return 1
+
+    handler = getattr(args, "handler", run_convert_command)
+
+    try:
+        return handler(config=config, args=args)
+    except ConfigError as exc:
+        print(f"\n❌ 错误: {exc}")
+        return 1
 
 
 if __name__ == "__main__":
     try:
-        main()
+        sys.exit(main())
     except KeyboardInterrupt:
         print("\n\n⚠️  用户中断操作")
         sys.exit(130)
