@@ -1,9 +1,10 @@
 # MinerU PDF to Markdown Converter
 
-一个简单易用的 PDF 转 Markdown 工具，基于 MinerU API 实现批量转换。
+一个简单易用的 PDF 转 Markdown 工具，基于 MinerU API 实现批量转换，并支持翻译工作流的状态管理和批处理。
 
 ## ✨ 功能特点
 
+### PDF 转换功能
 - 📁 **批量转换** - 自动扫描目录下的所有 PDF 文件
 - 🌐 **智能语言识别** - 根据文件名自动检测语言（支持中文、英文、日语、韩语、繁体中文）
 - 🔄 **自动重试** - 网络请求失败自动重试，提高成功率
@@ -12,14 +13,31 @@
 - 🎯 **零配置** - 只需配置 API Token 即可使用
 - 📦 **结构化输出** - 自动解压并整理转换结果
 
+### 翻译工作流功能 (NEW!)
+- 💾 **状态持久化** - JSON 文件记录每个文档和段落的进度
+- 🔄 **恢复能力** - 进程重启后可以从上次中断处继续
+- ⏸️ **优雅暂停** - 支持 Ctrl+C 优雅暂停，保存当前状态
+- 🔁 **智能重试** - 失败项目支持选择性或批量重试
+- 📦 **批处理控制** - 可指定批次大小高效处理多个文件
+- ⏱️ **指数退避** - API 调用失败时自动指数退避重试
+- 📈 **进度报告** - 实时显示批次进度和失败详情
+
 ## 🔧 支持的功能
 
+### PDF 转换
 - ✅ OCR 文字识别
 - ✅ 数学公式识别
 - ✅ 表格识别
 - ✅ 图片提取
 - ✅ 布局分析
 - ✅ Markdown 导出
+
+### 翻译工作流
+- ✅ 文档结构分析
+- ✅ 段落级别跟踪
+- ✅ 失败恢复机制
+- ✅ 批量处理
+- ✅ 状态管理
 
 ## 📋 系统要求
 
@@ -50,19 +68,51 @@ PDF_DIR=D:\your\pdf\folder
 OUTPUT_DIR=D:\your\output\folder
 ```
 
-### 3. 运行转换
+### 3. 运行程序
+
+#### PDF 转换（原有功能）
 
 ```bash
+# 默认使用 convert 命令
 python convert.py
+
+# 或显式指定 convert 命令
+python convert.py convert
+```
+
+#### 翻译工作流（新功能）
+
+```bash
+# 处理单个文件
+python convert.py translate document.md
+
+# 处理多个文件
+python convert.py translate file1.md file2.md file3.md
+
+# 处理整个目录
+python convert.py translate ./docs/
+
+# 指定批次大小
+python convert.py translate ./docs/ --batch-size 10
+
+# 从状态文件恢复
+python convert.py translate --resume --state-file translation_state.json
+
+# 重试所有失败的段落
+python convert.py translate --retry-failed --state-file translation_state.json
 ```
 
 ## 📁 项目结构
 
 ```
 MinerU_trans_workflow/
-├── .env              # 配置文件
-├── convert.py        # 主程序
-└── README.md         # 说明文档
+├── .env                       # 配置文件
+├── .gitignore                 # Git 忽略文件
+├── convert.py                 # 主程序
+├── README.md                  # 说明文档
+├── translation_prompt.md      # 翻译工作流指南
+├── mineru_api_docs.md         # MinerU API 文档
+└── translation_state.json     # 翻译状态文件（自动生成）
 ```
 
 ## ⚙️ 配置说明
@@ -303,7 +353,185 @@ A: 准确率取决于：
 2. 减少状态检查间隔
 3. 使用更快的网络连接
 
+## 📚 翻译工作流详解
+
+### 什么是翻译工作流？
+
+翻译工作流是一个强大的状态管理系统，用于处理大规模 Markdown 文档的翻译任务。它可以：
+- 跟踪每个文档的每个段落的处理状态
+- 在进程中断后恢复工作
+- 自动重试失败的任务
+- 批量处理多个文档
+
+### 状态文件结构
+
+翻译工作流使用 JSON 文件保存状态，包含：
+
+```json
+{
+  "created_at": "2025-10-17T12:00:00",
+  "updated_at": "2025-10-17T12:30:00",
+  "batch_size": 5,
+  "paused": false,
+  "documents": {
+    "/path/to/document.md": {
+      "file_name": "document.md",
+      "status": "in_progress",
+      "sections": [
+        {
+          "section_id": 0,
+          "title": "Section 1",
+          "line_range": [0, 100],
+          "status": "completed",
+          "retry_count": 1,
+          "completed_at": "2025-10-17T12:15:00"
+        }
+      ]
+    }
+  }
+}
+```
+
+### 使用场景
+
+#### 场景 1: 新的翻译任务
+
+```bash
+# 开始一个新的翻译任务
+python convert.py translate ./documents/ --state-file my_translation.json --batch-size 10
+```
+
+#### 场景 2: 进程意外中断
+
+如果处理过程中程序崩溃或被中断：
+
+```bash
+# 从上次保存的状态恢复
+python convert.py translate --resume --state-file my_translation.json
+```
+
+程序会：
+- 跳过已完成的文档和段落
+- 继续处理未完成的工作
+- 显示恢复进度信息
+
+#### 场景 3: 优雅暂停
+
+处理过程中按 `Ctrl+C`:
+
+```
+⚠️  收到暂停信号，将在当前任务完成后暂停...
+⏸️  工作流已暂停
+💾 状态已保存到: my_translation.json
+   使用 --resume 选项可以继续
+```
+
+之后可以使用 `--resume` 继续。
+
+#### 场景 4: 重试失败项
+
+如果有些段落翻译失败：
+
+```bash
+# 重置所有失败段落并重试
+python convert.py translate --retry-failed --state-file my_translation.json
+```
+
+### 重试机制
+
+翻译工作流实现了智能重试机制：
+
+1. **指数退避**: 每次重试的等待时间会指数增长
+   - 第 1 次重试: 等待 2 秒
+   - 第 2 次重试: 等待 4 秒
+   - 第 3 次重试: 等待 8 秒
+   - 最大等待: 60 秒
+
+2. **最大重试次数**: 默认每个段落最多重试 3 次
+
+3. **自动保存**: 每个段落完成后自动保存状态
+
+### 配置选项
+
+在 `convert.py` 中可以修改翻译配置：
+
+```python
+TRANSLATION_CONFIG = {
+    "max_retries": 3,              # 最大重试次数
+    "base_delay": 2,               # 基础延迟（秒）
+    "max_delay": 60,               # 最大延迟（秒）
+    "batch_size": 5,               # 默认批处理大小
+    "max_sections_per_doc": 6,     # 每个文档最大段落数
+}
+```
+
+### 命令行选项
+
+```
+python convert.py translate [options] [input_files...]
+
+选项:
+  --state-file FILE      状态文件路径 (默认: translation_state.json)
+  --resume               从现有状态文件恢复
+  --retry-failed         重试所有失败的段落
+  --batch-size N         批处理大小
+  -h, --help             显示帮助信息
+```
+
+### 进度报告
+
+工作流会实时显示详细的进度信息：
+
+```
+============================================================
+📊 翻译状态摘要
+============================================================
+文档统计:
+  ✅ 已完成: 5
+  ⏳ 进行中: 2
+  ❌ 失败: 1
+  📄 总计: 8
+
+段落统计:
+  ✅ 已完成: 45
+  ⏳ 待处理: 10
+  ❌ 失败: 3
+  📄 总计: 58
+============================================================
+
+失败的文档:
+  - document3.md
+      段落 2: 翻译失败 (尝试 3/3)
+```
+
+### 最佳实践
+
+1. **使用有意义的状态文件名**: 
+   ```bash
+   python convert.py translate docs/ --state-file project_name_translation.json
+   ```
+
+2. **定期备份状态文件**: 状态文件包含所有进度信息，建议备份
+
+3. **合理设置批次大小**: 
+   - 小文件多: 使用较大的批次大小 (10-20)
+   - 大文件少: 使用较小的批次大小 (3-5)
+
+4. **监控失败项**: 如果失败率较高，检查：
+   - 网络连接是否稳定
+   - API 配额是否充足
+   - 文档格式是否正确
+
 ## 📝 更新日志
+
+### v3.0 (翻译工作流版)
+- ✅ 新增翻译工作流功能
+- ✅ 实现状态持久化和恢复
+- ✅ 添加批处理支持
+- ✅ 实现指数退避重试机制
+- ✅ 支持优雅暂停和恢复
+- ✅ 添加详细的进度报告
+- ✅ 支持命令行参数解析
 
 ### v2.0 (优化版)
 - ✅ 删除不准确的进度显示
