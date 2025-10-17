@@ -1,9 +1,13 @@
 # MinerU PDF to Markdown Converter
 
-一个简单易用的 PDF 转 Markdown 工具，基于 MinerU API 实现批量转换。
+一个简单易用的 PDF 转 Markdown 工具，基于 MinerU API 实现批量转换和翻译工作流。
+
+> 📚 **新手？** 查看 [快速入门指南](QUICKSTART.md) 3 分钟上手！  
+> 🔄 **升级用户？** 查看 [升级指南](MIGRATION_GUIDE.md) 了解 v3.0 新特性！
 
 ## ✨ 功能特点
 
+### PDF 转换功能
 - 📁 **批量转换** - 自动扫描目录下的所有 PDF 文件
 - 🌐 **智能语言识别** - 根据文件名自动检测语言（支持中文、英文、日语、韩语、繁体中文）
 - 🔄 **自动重试** - 网络请求失败自动重试，提高成功率
@@ -11,6 +15,14 @@
 - 🛡️ **健壮性强** - 完善的错误处理和输入验证
 - 🎯 **零配置** - 只需配置 API Token 即可使用
 - 📦 **结构化输出** - 自动解压并整理转换结果
+
+### 翻译工作流功能 (v3.0 新增)
+- 🔄 **状态持久化** - JSON 状态文件跟踪所有进度，支持暂停/恢复
+- ⏸️ **优雅暂停** - Ctrl+C 安全中断，完成当前任务后保存状态
+- 🔁 **智能重试** - 指数退避重试机制，自动处理临时失败
+- 📦 **批量处理** - 可配置批量大小，高效处理多个文档
+- 📈 **进度追踪** - 文档级和章节级详细状态跟踪
+- 💾 **断点续传** - 从任意中断点恢复，跳过已完成部分
 
 ## 🔧 支持的功能
 
@@ -32,50 +44,101 @@
 ### 1. 安装依赖
 
 ```bash
+pip install -r requirements.txt
+```
+
+或者仅安装核心依赖：
+
+```bash
 pip install requests
 ```
 
 ### 2. 配置 API Token
 
-编辑 `.env` 文件，填入你的配置：
+复制 `.env.example` 为 `.env`，然后编辑填入你的配置：
+
+```bash
+cp .env.example .env
+```
 
 ```env
+# ==================== MinerU 转换配置 ====================
 # MinerU API Token - 在这里填入你的 API Token
 MINERU_API_TOKEN=your_api_token_here
 
 # PDF 所在目录 - 待翻译的 PDF 文件夹路径
-PDF_DIR=D:\your\pdf\folder
+PDF_DIR=/path/to/your/pdf/folder
 
 # 输出目录 - 转换结果保存路径
-OUTPUT_DIR=D:\your\output\folder
+OUTPUT_DIR=/path/to/your/output/folder
+
+# ==================== 翻译工作流配置 ====================
+# 状态文件路径 - 用于暂停/恢复翻译进度 (可选)
+# TRANSLATION_STATE_FILE=translation_state.json
+
+# 批处理大小 - 一次处理的文档数量 (可选，默认: 5)
+# TRANSLATION_BATCH_SIZE=5
+
+# 最大重试次数 - 失败后的重试次数 (可选，默认: 3)
+# TRANSLATION_MAX_RETRIES=3
 ```
 
-### 3. 运行转换
+### 3. 运行转换或翻译
+
+#### PDF 转换为 Markdown
 
 ```bash
+# 默认使用 convert 命令
 python convert.py
+
+# 或显式指定
+python convert.py convert
+```
+
+#### 运行翻译工作流
+
+```bash
+python convert.py translate <input.md> [input2.md ...]
 ```
 
 ## 📁 项目结构
 
 ```
 MinerU_trans_workflow/
-├── .env              # 配置文件
-├── convert.py        # 主程序
-└── README.md         # 说明文档
+├── .env                      # 配置文件（需从 .env.example 复制）
+├── .env.example              # 配置文件模板
+├── .gitignore                # Git 忽略文件
+├── convert.py                # 主程序 - PDF 转换和翻译工作流
+├── requirements.txt          # Python 依赖
+├── README.md                 # 项目说明文档
+├── CHANGELOG.md              # 版本更新日志
+├── MIGRATION_GUIDE.md        # v3.0 升级指南
+├── CLI_USAGE.md              # CLI 命令行使用指南
+├── translation_prompt.md     # AI 代理翻译提示词
+└── mineru_api_docs.md        # MinerU API 参考文档
 ```
 
 ## ⚙️ 配置说明
 
 ### .env 配置文件
 
-| 配置项 | 说明 | 示例 |
-|--------|------|------|
-| `MINERU_API_TOKEN` | MinerU API Token | `eyJ0eXAiOiJKV1QiLCJhbGc...` |
-| `PDF_DIR` | PDF 文件所在目录 | `D:\documents\pdfs` |
-| `OUTPUT_DIR` | 转换结果输出目录 | `D:\documents` |
+#### MinerU 转换配置
+
+| 配置项 | 说明 | 必需 | 默认值 | 示例 |
+|--------|------|------|--------|------|
+| `MINERU_API_TOKEN` | MinerU API Token | ✅ 是 | - | `eyJ0eXAiOiJKV1QiLCJhbGc...` |
+| `PDF_DIR` | PDF 文件所在目录 | ✅ 是 | `.` | `/path/to/pdfs` |
+| `OUTPUT_DIR` | 转换结果输出目录 | ✅ 是 | `.` | `/path/to/output` |
 
 **注意**：实际输出路径为 `OUTPUT_DIR/output/`
+
+#### 翻译工作流配置 (v3.0 新增)
+
+| 配置项 | 说明 | 必需 | 默认值 | 示例 |
+|--------|------|------|--------|------|
+| `TRANSLATION_STATE_FILE` | 状态文件路径 | ⭕ 否 | `translation_state.json` | `my_state.json` |
+| `TRANSLATION_BATCH_SIZE` | 批量处理文档数 | ⭕ 否 | `5` | `10` |
+| `TRANSLATION_MAX_RETRIES` | 最大重试次数 | ⭕ 否 | `3` | `5` |
 
 ### 高级配置
 
@@ -303,7 +366,160 @@ A: 准确率取决于：
 2. 减少状态检查间隔
 3. 使用更快的网络连接
 
+## 🌐 翻译工作流指南 (v3.0 新增)
+
+### 概述
+
+翻译工作流提供强大的批量 Markdown 文档翻译功能，具有状态持久化、暂停/恢复和自动重试等特性。
+
+### 基本用法
+
+#### 1. 开始新的翻译任务
+
+```bash
+# 翻译单个文件
+python convert.py translate document.md
+
+# 翻译多个文件
+python convert.py translate doc1.md doc2.md doc3.md
+
+# 使用自定义状态文件
+python convert.py translate --state-file my_project.json document.md
+```
+
+#### 2. 暂停和恢复
+
+翻译过程中可以随时按 `Ctrl+C` 暂停。程序会完成当前任务并安全保存状态。
+
+```bash
+# 恢复之前的翻译任务
+python convert.py translate --resume --state-file translation_state.json
+
+# 重试所有失败的章节
+python convert.py translate --retry-failed --state-file translation_state.json
+```
+
+#### 3. 批量处理
+
+```bash
+# 设置批量大小为 10 个文档
+python convert.py translate --batch-size 10 *.md
+
+# 或通过环境变量
+TRANSLATION_BATCH_SIZE=10 python convert.py translate *.md
+```
+
+### 命令行选项
+
+| 选项 | 说明 | 默认值 |
+|------|------|--------|
+| `--state-file FILE` | 状态文件路径 | `translation_state.json` |
+| `--resume` | 从现有状态文件恢复 | - |
+| `--retry-failed` | 重试所有失败的章节 | - |
+| `--batch-size N` | 批量处理大小 | `5` |
+
+### 工作流程
+
+1. **文档分析** - 自动将文档分割为最多 6 个章节
+2. **批量处理** - 按配置的批量大小处理多个文档
+3. **进度追踪** - 实时显示每个章节的处理状态
+4. **状态保存** - 自动保存进度到 JSON 状态文件
+5. **错误处理** - 失败的章节会自动重试（指数退避）
+6. **完成报告** - 显示详细的统计信息
+
+### 状态文件
+
+状态文件（默认 `translation_state.json`）保存所有进度信息：
+
+```json
+{
+  "created_at": "2025-10-17T12:00:00.000000",
+  "updated_at": "2025-10-17T12:30:00.000000",
+  "batch_size": 5,
+  "paused": false,
+  "documents": {
+    "/path/to/document.md": {
+      "file_name": "document.md",
+      "status": "in_progress",
+      "sections": [
+        {
+          "section_id": 0,
+          "title": "Introduction",
+          "status": "completed",
+          "retry_count": 0,
+          "completed_at": "2025-10-17T12:15:00.000000"
+        }
+      ]
+    }
+  }
+}
+```
+
+### 使用场景示例
+
+#### 场景 1: 大批量文档翻译
+
+```bash
+# 翻译整个目录的所有 Markdown 文件
+python convert.py translate output/MU-*/*.md --batch-size 10
+```
+
+#### 场景 2: 长时间任务的暂停/恢复
+
+```bash
+# 开始翻译
+python convert.py translate large_doc1.md large_doc2.md
+
+# 按 Ctrl+C 暂停...
+
+# 稍后恢复
+python convert.py translate --resume
+```
+
+#### 场景 3: 处理失败重试
+
+```bash
+# 查看状态文件，确认失败的章节
+cat translation_state.json
+
+# 仅重试失败的部分
+python convert.py translate --retry-failed
+```
+
+### 翻译提示词集成
+
+项目包含 `translation_prompt.md` 文件，提供 AI 代理翻译的详细指南：
+
+- 三阶段翻译工作流（结构分析、分章节翻译、最终报告）
+- 中英文对照格式
+- 公式、图片、表格处理规则
+- 质量保证检查点
+
+这份文档可用于指导 AI 翻译工具（如 Claude、GPT）完成高质量的学术论文和技术文档双语翻译。
+
+### 注意事项
+
+1. **章节限制** - 每个文档最多分为 6 个章节以优化处理效率
+2. **状态文件** - 定期备份状态文件以防数据丢失
+3. **磁盘空间** - 确保有足够空间存储翻译输出
+4. **长时间运行** - 对于大批量任务，建议使用 `nohup` 或 `screen`
+
+```bash
+# 后台运行
+nohup python convert.py translate --batch-size 20 *.md > translation.log 2>&1 &
+```
+
 ## 📝 更新日志
+
+详细更新日志请查看 [CHANGELOG.md](CHANGELOG.md)
+
+### v3.0 (翻译工作流版) - 2025-10-17
+- ✨ **新增翻译工作流** - 支持批量 Markdown 文档翻译
+- ✨ **状态持久化** - JSON 状态文件实现暂停/恢复功能
+- ✨ **智能重试** - 指数退避和可配置重试机制
+- ✨ **CLI 子命令** - 支持 `convert` 和 `translate` 命令
+- ✨ **配置管理** - 统一的配置加载系统
+- 📚 **文档增强** - 新增翻译提示词和工作流文档
 
 ### v2.0 (优化版)
 - ✅ 删除不准确的进度显示
@@ -329,9 +545,18 @@ MIT License
 
 ## 🔗 相关链接
 
+### 外部资源
 - [MinerU 官网](https://mineru.net/)
 - [MinerU API 文档](https://mineru.net/api/docs)
 - [PaddleOCR 支持的语言](https://www.paddleocr.ai/latest/en/version3.x/algorithm/PP-OCRv5/PP-OCRv5_multi_languages.html)
+
+### 项目文档
+- [QUICKSTART.md](QUICKSTART.md) - 3 分钟快速入门指南 ⚡
+- [CLI_USAGE.md](CLI_USAGE.md) - CLI 命令行完整使用指南
+- [CHANGELOG.md](CHANGELOG.md) - 完整版本更新日志
+- [MIGRATION_GUIDE.md](MIGRATION_GUIDE.md) - v3.0 升级指南
+- [translation_prompt.md](translation_prompt.md) - AI 代理翻译提示词
+- [mineru_api_docs.md](mineru_api_docs.md) - MinerU API 参考文档
 
 ## 💬 联系方式
 
