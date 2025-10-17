@@ -11,6 +11,7 @@
 - 🛡️ **健壮性强** - 完善的错误处理和输入验证
 - 🎯 **零配置** - 只需配置 API Token 即可使用
 - 📦 **结构化输出** - 自动解压并整理转换结果
+- 🌐 **翻译工作流** - 根据 translation_prompt.md 执行中英文对照翻译流程
 
 ## 🔧 支持的功能
 
@@ -74,6 +75,13 @@ MinerU_trans_workflow/
 | `MINERU_API_TOKEN` | MinerU API Token | `eyJ0eXAiOiJKV1QiLCJhbGc...` |
 | `PDF_DIR` | PDF 文件所在目录 | `D:\documents\pdfs` |
 | `OUTPUT_DIR` | 转换结果输出目录 | `D:\documents` |
+| `TRANSLATION_API_URL` | 翻译 API 的 POST 地址，返回与输入块对应的译文 | `https://api.example.com/translate` |
+| `TRANSLATION_API_KEY` | （可选）翻译 API 授权 Token | `sk-demo` |
+| `TRANSLATION_API_MODEL` | （可选）传递给翻译 API 的模型标识 | `gpt-4o` |
+| `TRANSLATION_API_TIMEOUT` | （可选）请求超时时间（秒） | `60` |
+| `TRANSLATION_API_MAX_RETRIES` | （可选）请求重试次数 | `3` |
+| `TRANSLATION_API_RETRY_DELAY` | （可选）重试间隔（秒） | `2` |
+| `TRANSLATION_API_EXTRA_HEADERS` | （可选）额外请求头（JSON 字符串） | `{"X-Org": "demo"}` |
 
 **注意**：实际输出路径为 `OUTPUT_DIR/output/`
 
@@ -111,6 +119,51 @@ output/
 └── MU-Another_Document/
     └── ...
 ```
+
+## 🈯️ 中英文对照翻译工作流
+
+`translation_workflow.py` 会解析 `translation_prompt.md` 中定义的三阶段流程，对单个 Markdown 文档执行中英文对照输出。
+
+### 运行步骤
+
+1. 使用 MinerU 将 PDF 转换为 Markdown（通常位于 `output/MU-*/full.md`）。
+2. 在 `.env` 中配置翻译 API（见“配置说明”章节）。
+3. 执行以下命令：
+   ```bash
+   python translation_workflow.py path/to/full.md
+   ```
+   可选参数：
+   - `--prompt` 自定义工作流提示文件
+   - `--output-dir` 指定输出目录
+   - `--allow-large-document` 允许处理超过 500 段的长文
+
+### 工作内容
+
+- **阶段 1**：扫描全文，最多生成 6 个逻辑区段，并打印结构分析报告，同时创建 `中英文对照-{filename}.md` 骨架文件。
+- **阶段 2**：逐段调用翻译 API，API 需返回与输入 `blocks` 数量一致的译文列表（字段可为 `translations` / `translation` / `choices` 等），脚本会即时写入双语内容，并在失败时写入带错误提示的占位译文。
+- **阶段 3**：汇总段落 / 图像 / 表格统计，并把术语表（来自文档 Glossary 或 API `glossary` 字段）附加到文件末尾。
+
+### 请求与响应格式
+
+发送给 API 的 JSON 载荷示例：
+
+```json
+{
+  "prompt": "...",
+  "section": {"index": 2, "title": "Methods", "level": 2, "stats": {...}},
+  "document": {"title": "Sample", "filename": "full.md", "total_sections": 4},
+  "blocks": ["Paragraph 1 ...", "![figure.png](...)", "| Col | Val |"],
+  "glossary": {...},
+  "model": "gpt-4o"
+}
+```
+
+API 至少需要返回一个包含中文译文的字段（如 `translations` 数组，或 `translation` 字符串 / 数组），可选地提供 `title` / `title_translation` 和 `glossary`。脚本会自动对齐块顺序并在必要时填充缺失的译文提示。
+
+### 异常处理
+
+- 未配置 API 或响应无效时，程序不会中断，而是写入带错误说明的占位译文。
+- 结构分析阶段检测到超过 500 段落时默认终止（可使用 `--allow-large-document` 覆盖）。
 
 ## 🌐 语言检测规则
 
