@@ -1,9 +1,10 @@
 # MinerU PDF to Markdown Converter
 
-一个简单易用的 PDF 转 Markdown 工具，基于 MinerU API 实现批量转换。
+一个简单易用的 PDF 转 Markdown 工具，基于 MinerU API 实现批量转换，并提供专业的 Markdown 翻译服务。
 
 ## ✨ 功能特点
 
+### PDF 转换
 - 📁 **批量转换** - 自动扫描目录下的所有 PDF 文件
 - 🌐 **智能语言识别** - 根据文件名自动检测语言（支持中文、英文、日语、韩语、繁体中文）
 - 🔄 **自动重试** - 网络请求失败自动重试，提高成功率
@@ -11,6 +12,15 @@
 - 🛡️ **健壮性强** - 完善的错误处理和输入验证
 - 🎯 **零配置** - 只需配置 API Token 即可使用
 - 📦 **结构化输出** - 自动解压并整理转换结果
+
+### Markdown 翻译 (新功能)
+- 🌏 **三阶段翻译工作流** - 文档分析 → 分段翻译 → 输出生成
+- 📝 **双语并列格式** - 生成中英文对照的专业翻译文档
+- 🔌 **可插拔提供商** - 支持 OpenAI 兼容 API 的灵活配置
+- 📡 **实时进度流** - 事件驱动的进度更新和日志记录
+- ⏸️ **取消支持** - 随时优雅地取消翻译操作
+- ✅ **输入验证** - 完善的文件和配置验证
+- 🎯 **智能分段** - 自动将文档分为最多 6 个部分进行处理
 
 ## 🔧 支持的功能
 
@@ -32,7 +42,13 @@
 ### 1. 安装依赖
 
 ```bash
-pip install requests
+pip install -r requirements.txt
+```
+
+或手动安装：
+
+```bash
+pip install requests openai
 ```
 
 ### 2. 配置 API Token
@@ -48,21 +64,51 @@ PDF_DIR=D:\your\pdf\folder
 
 # 输出目录 - 转换结果保存路径
 OUTPUT_DIR=D:\your\output\folder
+
+# 翻译服务配置（可选）
+TRANSLATION_PROVIDER=openai
+TRANSLATION_API_KEY=your_openai_key_here
+TRANSLATION_BASE_URL=https://api.openai.com/v1
+TRANSLATION_MODEL=gpt-4
 ```
 
 ### 3. 运行转换
 
+**PDF 转换：**
+
 ```bash
 python convert.py
+```
+
+**Markdown 翻译：**
+
+```bash
+# 翻译单个文件
+python translate.py document.md
+
+# 翻译多个文件
+python translate.py file1.md file2.md
+
+# 翻译目录中的所有文件
+python translate.py /path/to/markdown/files/
 ```
 
 ## 📁 项目结构
 
 ```
 MinerU_trans_workflow/
-├── .env              # 配置文件
-├── convert.py        # 主程序
-└── README.md         # 说明文档
+├── .env                        # 配置文件
+├── convert.py                  # PDF 转换主程序
+├── translate.py                # Markdown 翻译 CLI
+├── translation_service.py      # 翻译服务核心模块
+├── translation_provider.py     # 提供商抽象层
+├── example_translation.py      # 翻译示例代码
+├── test_translation_service.py # 单元测试
+├── README.md                   # 项目说明文档
+├── TRANSLATION_README.md       # 翻译服务详细文档
+├── translation_prompt.md       # 翻译工作流说明
+├── mineru_api_docs.md          # MinerU API 文档
+└── requirements.txt            # Python 依赖
 ```
 
 ## ⚙️ 配置说明
@@ -327,11 +373,66 @@ MIT License
 
 欢迎提交 Issue 和 Pull Request！
 
+## 🌏 Markdown 翻译服务
+
+本项目新增了专业的 Markdown 翻译服务，实现三阶段翻译工作流，生成高质量的双语并列文档。
+
+### 完整工作流
+
+```bash
+# 1. PDF 转换为 Markdown
+python convert.py
+
+# 2. 翻译 Markdown 为双语文档
+python translate.py output/MU-document/auto/document.md
+
+# 输出: 中英文对照-document.md
+```
+
+### 详细文档
+
+请查看 [TRANSLATION_README.md](TRANSLATION_README.md) 获取：
+- 详细的配置说明
+- API 使用示例
+- 自定义提供商实现
+- 故障排查指南
+
+### 翻译输出格式
+
+```markdown
+# Bilingual Translation - document.md
+
+---
+
+# English Heading
+
+English paragraph 1.
+
+English paragraph 2.
+
+# 中文标题
+
+中文段落 1。
+
+中文段落 2。
+
+---
+```
+
+### 支持的提供商
+
+- ✅ OpenAI (GPT-4, GPT-3.5)
+- ✅ Azure OpenAI
+- ✅ OpenAI-compatible APIs (LocalAI, Ollama, etc.)
+- 🔌 可扩展架构支持自定义提供商
+
 ## 🔗 相关链接
 
 - [MinerU 官网](https://mineru.net/)
 - [MinerU API 文档](https://mineru.net/api/docs)
 - [PaddleOCR 支持的语言](https://www.paddleocr.ai/latest/en/version3.x/algorithm/PP-OCRv5/PP-OCRv5_multi_languages.html)
+- [OpenAI API 文档](https://platform.openai.com/docs/api-reference)
+- [翻译服务详细文档](TRANSLATION_README.md)
 
 ## 💬 联系方式
 
@@ -339,4 +440,4 @@ MIT License
 
 ---
 
-**享受 PDF 转 Markdown 的便利吧！** 🎉
+**享受 PDF 转 Markdown 和专业翻译的便利吧！** 🎉
