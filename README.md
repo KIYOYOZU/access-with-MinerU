@@ -11,6 +11,7 @@
 - 🛡️ **健壮性强** - 完善的错误处理和输入验证
 - 🎯 **零配置** - 只需配置 API Token 即可使用
 - 📦 **结构化输出** - 自动解压并整理转换结果
+- 🖥️ **双界面支持** - CLI 命令行和 Web UI 两种使用方式
 
 ## 🔧 支持的功能
 
@@ -29,30 +30,33 @@
 
 ## 🚀 快速开始
 
-### 1. 安装依赖
+### 方式一：Web UI（推荐）
 
 ```bash
+# 1. 安装依赖
+pip install -r requirements.txt
+
+# 2. 启动 Web UI
+python web_ui.py
+```
+
+Web 界面将自动在浏览器中打开（http://localhost:7860）
+
+详细使用说明请查看 [Web UI 文档](WEB_UI_README.md)
+
+### 方式二：命令行 CLI
+
+```bash
+# 1. 安装依赖
 pip install requests
-```
 
-### 2. 配置 API Token
+# 2. 配置 API Token
+# 编辑 .env 文件，填入你的配置：
+# MINERU_API_TOKEN=your_api_token_here
+# PDF_DIR=D:\your\pdf\folder
+# OUTPUT_DIR=D:\your\output\folder
 
-编辑 `.env` 文件，填入你的配置：
-
-```env
-# MinerU API Token - 在这里填入你的 API Token
-MINERU_API_TOKEN=your_api_token_here
-
-# PDF 所在目录 - 待翻译的 PDF 文件夹路径
-PDF_DIR=D:\your\pdf\folder
-
-# 输出目录 - 转换结果保存路径
-OUTPUT_DIR=D:\your\output\folder
-```
-
-### 3. 运行转换
-
-```bash
+# 3. 运行转换
 python convert.py
 ```
 
@@ -60,9 +64,14 @@ python convert.py
 
 ```
 MinerU_trans_workflow/
-├── .env              # 配置文件
-├── convert.py        # 主程序
-└── README.md         # 说明文档
+├── .env                   # 配置文件
+├── convert.py             # CLI 主程序
+├── web_ui.py              # Web UI 主程序
+├── requirements.txt       # 依赖列表
+├── README.md              # 说明文档（本文档）
+├── WEB_UI_README.md       # Web UI 详细文档
+├── mineru_api_docs.md     # MinerU API 文档
+└── translation_prompt.md  # 翻译工作流提示
 ```
 
 ## ⚙️ 配置说明
