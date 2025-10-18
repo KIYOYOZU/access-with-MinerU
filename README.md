@@ -23,8 +23,9 @@
 
 ## 📋 系统要求
 
-- Python 3.7+
-- requests 库
+- 命令行（CLI）：Python 3.7+
+- 图形界面（Web UI）：Python 3.8+（Gradio 要求）
+- 依赖：requests，gradio
 - MinerU API Token（在 [https://mineru.net/](https://mineru.net/) 申请）
 
 ## 🚀 快速开始
@@ -32,8 +33,10 @@
 ### 1. 安装依赖
 
 ```bash
-pip install requests
+pip install -r requirements.txt
 ```
+
+如仅使用命令行，可只安装 requests；若需图形界面，请确保已安装 gradio 且 Python >= 3.8。
 
 ### 2. 配置 API Token
 
@@ -50,19 +53,42 @@ PDF_DIR=D:\your\pdf\folder
 OUTPUT_DIR=D:\your\output\folder
 ```
 
-### 3. 运行转换
+### 3. 运行转换（命令行）
 
 ```bash
 python convert.py
 ```
 
+### 4. 启动图形界面（可选）
+
+```bash
+python gradio_app.py
+```
+
+成功启动后，浏览器访问： http://127.0.0.1:7860
+
+- 转换页：选择 PDF、填写 Token、设置输出目录，点击【开始转换】
+
+  ![转换界面示意](docs/assets/gradio-convert.svg)
+
+- 翻译页：查看并复制中英文对照翻译提示词，上传 Markdown 预览文件名
+
+  ![翻译界面示意](docs/assets/gradio-translate.svg)
+
 ## 📁 项目结构
 
 ```
 MinerU_trans_workflow/
-├── .env              # 配置文件
-├── convert.py        # 主程序
-└── README.md         # 说明文档
+├── .env                     # 配置文件
+├── convert.py               # 命令行主程序
+├── gradio_app.py            # 图形界面（Gradio）
+├── mineru_api_docs.md       # MinerU API 说明
+├── translation_prompt.md    # 中英文对照翻译提示词
+├── docs/
+│   └── assets/
+│       ├── gradio-convert.svg
+│       └── gradio-translate.svg
+└── README.md                # 说明文档
 ```
 
 ## ⚙️ 配置说明
@@ -111,6 +137,21 @@ output/
 └── MU-Another_Document/
     └── ...
 ```
+
+## 🧭 使用模式对比：转换 vs 翻译
+
+- 转换模式（PDF → Markdown）
+  1. 命令行：运行 `python convert.py`
+  2. 图形界面：在“转换”页选择 PDF，填写 Token 和输出目录，点击开始
+  3. 结果在 `output/MU-文件名/` 下，核心文件为 `full.md`
+
+- 翻译模式（中英文对照）
+  1. 先得到 Markdown（`full.md`）
+  2. 打开“翻译”页，复制提示词到任意大语言模型
+  3. 上传 Markdown 仅用于预览文件名（可选）
+  4. 按提示分阶段翻译，输出文件命名建议：`中英文对照-原文件名.md`
+
+提示：翻译过程不调用 MinerU API；你可以使用自己偏好的 LLM 或人工翻译流程。
 
 ## 🌐 语言检测规则
 
