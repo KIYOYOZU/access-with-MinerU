@@ -11,7 +11,7 @@ import glob
 import requests
 import zipfile
 from pathlib import Path
-from typing import Optional, Dict, List
+from typing import Optional, Dict, List, Tuple
 
 
 # ==================== 配置区域 ====================
@@ -72,6 +72,9 @@ CONFIG = {
     "max_retries": 3,
     "retry_delay": 5,
 }
+
+# 供 UI/外部调用时覆盖自动语言检测
+SELECTED_LANGUAGE: Optional[str] = None
 
 
 # ==================== 辅助函数 ====================
@@ -152,7 +155,11 @@ def upload_pdf(pdf_path: str) -> Optional[str]:
         return None
 
     file_name = os.path.basename(pdf_path)
-    detected_language = detect_language(file_name)
+    # 允许外部指定语言，否则自动检测
+    if SELECTED_LANGUAGE and SELECTED_LANGUAGE.lower() != 'auto':
+        detected_language = SELECTED_LANGUAGE
+    else:
+        detected_language = detect_language(file_name)
 
     headers = {
         "Content-Type": "application/json",
@@ -402,6 +409,46 @@ def convert_pdf(pdf_path: str) -> bool:
 
     print(f"🎉 转换成功: {original_filename}")
     return True
+
+
+def run_conversion_for_file(
+    pdf_path: str,
+    api_token: str,
+    output_dir: str,
+    is_ocr: bool = True,
+    enable_formula: bool = True,
+    enable_table: bool = True,
+    language: Optional[str] = None
+) -> Tuple[bool, str]:
+    """供 Web UI 或外部调用的单文件转换封装
+
+    返回: (是否成功, 结果输出目录)
+    """
+    global API_TOKEN, OUTPUT_DIR, CONFIG, SELECTED_LANGUAGE
+
+    # 备份原始配置
+    old_token = API_TOKEN
+    old_output_dir = OUTPUT_DIR
+    old_config = CONFIG.copy()
+    old_lang = SELECTED_LANGUAGE
+
+    try:
+        API_TOKEN = api_token
+        OUTPUT_DIR = os.path.join(output_dir, 'output') if not output_dir.endswith('output') else output_dir
+        CONFIG["is_ocr"] = is_ocr
+        CONFIG["enable_formula"] = enable_formula
+        CONFIG["enable_table"] = enable_table
+        SELECTED_LANGUAGE = language
+
+        success = convert_pdf(pdf_path)
+        result_dir = os.path.join(OUTPUT_DIR, f"MU-{Path(pdf_path).stem}")
+        return success, result_dir
+    finally:
+        # 恢复原始配置，避免影响 CLI 调用
+        API_TOKEN = old_token
+        OUTPUT_DIR = old_output_dir
+        CONFIG = old_config
+        SELECTED_LANGUAGE = old_lang
 
 
 def main():

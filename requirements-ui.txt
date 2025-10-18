@@ -1,0 +1,5 @@
+# Additional dependencies for the Web UI and translation features
+# Install with: pip install -r requirements-ui.txt
+
+gradio>=4.44.0
+googletrans==4.0.0rc1

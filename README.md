@@ -31,8 +31,16 @@
 
 ### 1. 安装依赖
 
+- 仅命令行（CLI）
+
 ```bash
-pip install requests
+pip install -r requirements.txt
+```
+
+- 使用 Web UI + 翻译功能
+
+```bash
+pip install -r requirements.txt -r requirements-ui.txt
 ```
 
 ### 2. 配置 API Token
@@ -50,19 +58,39 @@ PDF_DIR=D:\your\pdf\folder
 OUTPUT_DIR=D:\your\output\folder
 ```
 
-### 3. 运行转换
+### 3. 运行
+
+- 命令行（批量转换）
 
 ```bash
 python convert.py
 ```
 
+- Web UI（图形化界面）
+
+```bash
+python web_ui.py
+```
+
+打开浏览器访问输出的链接后，上传 PDF 开始转换；勾选“生成中英文对照”可在转换完成后自动生成双语 Markdown。
+
+![Web UI 预览](https://raw.githubusercontent.com/cto-new/assets/main/mineru-web-ui-demo.gif)
+
 ## 📁 项目结构
 
 ```
 MinerU_trans_workflow/
-├── .env              # 配置文件
-├── convert.py        # 主程序
-└── README.md         # 说明文档
+├── .env                   # 配置文件
+├── convert.py             # CLI 主程序
+├── web_ui.py              # Gradio Web UI
+├── translation_service.py # 双语翻译服务
+├── translation_prompt.md  # 翻译工作流提示
+├── mineru_api_docs.md     # API 文档
+├── requirements.txt       # 基础依赖（仅 CLI 必需）
+├── requirements-ui.txt    # 额外依赖（Web UI + 翻译）
+├── VERSION                # 版本号
+├── CHANGELOG.md           # 更新日志
+└── README.md              # 说明文档
 ```
 
 ## ⚙️ 配置说明
@@ -305,6 +333,13 @@ A: 准确率取决于：
 
 ## 📝 更新日志
 
+### v2.1 (Web UI + 翻译)
+- 🖥️ 新增 Gradio Web UI（web_ui.py），支持可视化上传、配置和转换
+- 🌏 新增双语翻译工作流（translation_service.py），一键生成中英文对照 Markdown
+- 🧩 CLI 模块化：convert.py 暴露 run_conversion_for_file(...) 便于外部调用
+- 📚 文档完善：新增 Web UI 使用指南与翻译工作流说明
+- 📦 依赖更新：新增 gradio 和 googletrans（requirements-ui.txt）
+
 ### v2.0 (优化版)
 - ✅ 删除不准确的进度显示
 - ✅ 增加错误处理和重试机制
@@ -318,6 +353,18 @@ A: 准确率取决于：
 - ✅ 基本的 PDF 转换功能
 - ✅ 自动语言检测
 - ✅ 批量转换支持
+
+## 发布指南
+
+- 版本号：更新根目录 VERSION 文件（已为本次发布设置为 2.1.0）
+- 打标签并推送：
+
+```bash
+git tag -a v2.1.0 -m "Release v2.1.0 - Web UI + Translation"
+git push origin v2.1.0
+```
+
+- 在 GitHub 上创建 Release，附上本次变更说明（参考 CHANGELOG.md 2.1.0 小节）。
 
 ## 📄 许可证
 
