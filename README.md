@@ -60,10 +60,25 @@ python convert.py
 
 ```
 MinerU_trans_workflow/
-├── .env              # 配置文件
-├── convert.py        # 主程序
-└── README.md         # 说明文档
+├── .env                   # 配置文件
+├── config.py              # 配置管理模块
+├── service.py             # 转换服务模块
+├── convert.py             # CLI 主程序
+├── example_usage.py       # 编程使用示例
+├── test_refactor.py       # 单元测试
+├── ARCHITECTURE.md        # 架构文档
+└── README.md              # 说明文档
 ```
+
+### 模块说明
+
+- **config.py** - 配置管理模块，支持从 .env 加载、验证、运行时覆盖和持久化
+- **service.py** - 可复用的转换服务，基于事件的进度报告
+- **convert.py** - 命令行界面，保持向后兼容
+- **example_usage.py** - 演示如何在代码中使用转换服务（适合 Web UI 集成）
+- **test_refactor.py** - 单元测试套件
+
+详细架构文档请参考 [ARCHITECTURE.md](ARCHITECTURE.md)
 
 ## ⚙️ 配置说明
 
@@ -72,25 +87,35 @@ MinerU_trans_workflow/
 | 配置项 | 说明 | 示例 |
 |--------|------|------|
 | `MINERU_API_TOKEN` | MinerU API Token | `eyJ0eXAiOiJKV1QiLCJhbGc...` |
+| `MINERU_API_BASE_URL` | 自定义 API 端点（可选） | `https://mineru.net/api/v4` |
 | `PDF_DIR` | PDF 文件所在目录 | `D:\documents\pdfs` |
 | `OUTPUT_DIR` | 转换结果输出目录 | `D:\documents` |
+| `IS_OCR` | 启用 OCR（可选） | `True` |
+| `ENABLE_FORMULA` | 启用公式识别（可选） | `True` |
+| `ENABLE_TABLE` | 启用表格识别（可选） | `True` |
+| `CHECK_INTERVAL` | 状态检查间隔秒数（可选） | `3` |
+| `MAX_WAIT_TIME` | 最大等待时间秒数（可选） | `3600` |
+| `MAX_RETRIES` | 最大重试次数（可选） | `3` |
+| `RETRY_DELAY` | 重试延迟秒数（可选） | `5` |
+| `MAX_FILE_SIZE` | 最大文件大小字节数（可选） | `209715200` |
 
 **注意**：实际输出路径为 `OUTPUT_DIR/output/`
 
 ### 高级配置
 
-如需修改转换参数，可编辑 `convert.py` 中的 `CONFIG` 字典：
+所有配置参数现在都可以直接在 `.env` 文件中设置。也可以通过代码动态覆盖：
 
 ```python
-CONFIG = {
-    "is_ocr": True,              # 启用 OCR
-    "enable_formula": True,       # 启用公式识别
-    "enable_table": True,         # 启用表格识别
-    "check_interval": 10,         # 状态检查间隔（秒）
-    "max_wait_time": 3600,        # 最大等待时间（秒）
-    "max_retries": 3,             # 最大重试次数
-    "retry_delay": 5,             # 重试延迟（秒）
-}
+from config import MinerUConfig
+
+# 加载配置
+config = MinerUConfig.from_env_file()
+
+# 运行时覆盖特定参数
+custom_config = config.with_overrides(
+    check_interval=10,
+    max_wait_time=7200
+)
 ```
 
 ## 📊 输出结构
@@ -120,7 +145,7 @@ output/
 |--------|--------|----------|
 | 日语、日文、japanese、japan、jp、日本 | 日语 | `japan` |
 | 韩语、韩文、korean、korea、kr、한국 | 韩语 | `korean` |
-| 繁体、繁體、traditional、cht、台湾、臺灣、香港 | 繁体中文 | `chinese_cht` |
+| 繁体、繁體、traditional、cht、台湾、臺灣、taiwan、香港、hongkong、hk | 繁体中文 | `chinese_cht` |
 | 其他（默认） | 中文/英文 | `ch` |
 
 ### 文件名示例
@@ -132,7 +157,7 @@ output/
 
 ## 💡 使用技巧
 
-### 1. 批量转换
+### 1. 命令行批量转换
 
 将所有待转换的 PDF 放在同一目录，程序会自动批量处理：
 
@@ -143,7 +168,39 @@ your_pdf_folder/
 └── paper3.pdf
 ```
 
-### 2. 查看转换进度
+### 2. 编程方式使用（适合 Web UI 集成）
+
+新的模块化架构支持在 Python 代码中直接使用：
+
+```python
+from config import MinerUConfig
+from service import ConversionService, ConversionEvent
+
+# 自定义事件处理器
+def handle_event(event: ConversionEvent):
+    print(f"[{event.event_type.value}] {event.message}")
+    # 可以发送到 WebSocket、写入数据库等
+
+# 加载或创建配置
+config = MinerUConfig.from_env_file()
+# 运行时覆盖配置
+config = config.with_overrides(
+    pdf_dir="./custom_pdfs",
+    output_dir="./custom_output"
+)
+
+# 创建服务
+service = ConversionService(config, event_callback=handle_event)
+
+# 转换文件
+service.start()
+success = service.convert_pdf("document.pdf")
+service.stop()
+```
+
+更多示例请参考 `example_usage.py`
+
+### 3. 查看转换进度
 
 程序会显示实时进度：
 
@@ -152,20 +209,20 @@ your_pdf_folder/
 ============================================================
 🚀 开始转换: example.pdf
 ============================================================
-📤 上传文件: example.pdf
-🌐 语言设置: ch
-⬆️  正在上传...
+ℹ️  上传文件: example.pdf
+ℹ️  语言设置: ch
+ℹ️  正在上传...
 ✅ 上传成功
-📋 任务ID: abc-123-def
-⏳ 等待解析完成...
+ℹ️  任务ID: abc-123-def
+ℹ️  等待解析完成...
 ✅ 解析完成 (耗时 95 秒)
-📥 下载结果...
-📦 解压文件...
+ℹ️  下载结果...
+ℹ️  解压文件...
 ✅ 保存至: D:\output\MU-example
-🎉 转换成功: example.pdf
+✅ 转换成功: example.pdf
 ```
 
-### 3. 查看转换统计
+### 4. 查看转换统计
 
 转换完成后会显示详细统计：
 
@@ -304,6 +361,16 @@ A: 准确率取决于：
 3. 使用更快的网络连接
 
 ## 📝 更新日志
+
+### v3.0 (模块化重构版)
+- ✅ 模块化架构，分离配置、服务和 CLI
+- ✅ 配置管理模块支持加载、验证、运行时覆盖和持久化
+- ✅ 可复用的转换服务类，支持事件驱动的进度报告
+- ✅ 支持自定义 MinerU API 基础 URL
+- ✅ 完整的单元测试套件
+- ✅ 编程接口支持 Web UI 集成
+- ✅ 保持 CLI 向后兼容
+- ✅ 详细的架构文档和使用示例
 
 ### v2.0 (优化版)
 - ✅ 删除不准确的进度显示
