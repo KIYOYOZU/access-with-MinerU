@@ -1,0 +1,57 @@
+name: Prune branches
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run in dry-run mode (no deletions)"
+        required: false
+        default: true
+        type: boolean
+      keep_count:
+        description: "Number of most recently updated non-protected branches to keep"
+        required: false
+        default: 1
+        type: number
+      protected_patterns:
+        description: "Comma-separated patterns of protected branches to always keep (supports *): e.g., main,develop,release/*,hotfix/*"
+        required: false
+        default: "main,develop,release/*,hotfix/*"
+        type: string
+      skip_open_pr_branches:
+        description: "Skip branches that have open PRs"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests
+
+      - name: Prune branches
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          python .github/scripts/prune_branches.py \
+            --keep-count "${{ inputs.keep_count }}" \
+            --protected-patterns "${{ inputs.protected_patterns }}" \
+            $([[ "${{ inputs.skip_open_pr_branches }}" == 'true' ]] && echo "--skip-open-pr-branches") \
+            $([[ "${{ inputs.dry_run }}" == 'true' ]] && echo "--dry-run" || echo "--apply")

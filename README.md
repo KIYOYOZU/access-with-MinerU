@@ -319,6 +319,26 @@ A: 准确率取决于：
 - ✅ 自动语言检测
 - ✅ 批量转换支持
 
+## 🧹 Prune branches
+
+Use the provided GitHub Action to prune stale branches while keeping protected ones.
+
+How to run:
+- Go to the Actions tab -> "Prune branches"
+- Click "Run workflow" and configure inputs:
+  - dry_run (boolean, default true): plan only, do not delete anything
+  - keep_count (integer, default 1): keep this many most recently updated non-protected branches
+  - protected_patterns (string): comma-separated patterns to always keep, supports wildcards (e.g. `main,develop,release/*,hotfix/*`)
+  - skip_open_pr_branches (boolean, default true): do not delete branches that have open PRs
+
+Safety checks:
+- The repository default branch is NEVER deleted (even if patterns are misconfigured)
+- Branches matching protected_patterns are never deleted
+- Branches with open PRs are skipped by default
+- Dry-run mode prints a clear summary of what would be kept/deleted
+
+The workflow uses a Python script at `.github/scripts/prune_branches.py` that calls the GitHub REST API using the `GITHUB_TOKEN` provided by Actions (requires `contents: write` permissions) and reads the repository from `GITHUB_REPOSITORY`.
+
 ## 📄 许可证
 
 MIT License
