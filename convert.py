@@ -8,6 +8,7 @@ import os
 import sys
 import time
 import glob
+import argparse
 import requests
 import zipfile
 from pathlib import Path
@@ -112,6 +113,41 @@ def detect_language(filename: str) -> str:
         return "chinese_cht"
 
     return "ch"
+
+
+def filter_pdf_files(pdf_files: List[str], filter_param: str) -> List[str]:
+    """根据过滤参数过滤 PDF 文件列表
+
+    Args:
+        pdf_files: PDF 文件路径列表
+        filter_param: 过滤参数，支持：
+                     - 'all' 或 'ALL' 等：处理所有文件
+                     - '+前缀'：只处理前缀匹配的文件（不区分大小写）
+                     - '-前缀'：排除前缀匹配的文件（不区分大小写）
+
+    Returns:
+        过滤后的 PDF 文件列表
+    """
+    # 规范化参数
+    param = filter_param.strip() if filter_param else 'all'
+
+    # 处理 'all' 模式（不区分大小写）
+    if param.lower() == 'all':
+        return pdf_files
+
+    # 处理包含前缀模式
+    if param.startswith('+'):
+        prefix = param[1:].lower()
+        return [f for f in pdf_files if os.path.basename(f).lower().startswith(prefix)]
+
+    # 处理排除前缀模式
+    if param.startswith('-'):
+        exclude_prefix = param[1:].lower()
+        return [f for f in pdf_files if not os.path.basename(f).lower().startswith(exclude_prefix)]
+
+    # 无效的参数，返回所有文件
+    print(f"⚠️  警告: 无法识别的过滤参数 '{param}'，将处理所有文件")
+    return pdf_files
 
 
 def safe_request(func, *args, **kwargs) -> Optional[requests.Response]:
@@ -406,6 +442,25 @@ def convert_pdf(pdf_path: str) -> bool:
 
 def main():
     """主函数"""
+    # 命令行参数解析
+    parser = argparse.ArgumentParser(
+        description='MinerU PDF to Markdown Converter - 批量转换工具',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog='''
+使用示例:
+  python convert.py all           # 处理所有 PDF 文件
+  python convert.py +smooth       # 只处理以 'smooth' 开头的文件（不区分大小写）
+  python convert.py -test         # 处理除了以 'test' 开头之外的所有文件
+        '''
+    )
+    parser.add_argument(
+        'filter',
+        nargs='?',
+        default='all',
+        help='文件过滤参数: all(所有文件) | +前缀(包含) | -前缀(排除)'
+    )
+    args = parser.parse_args()
+
     print("\n" + "="*60)
     print("MinerU PDF to Markdown Converter")
     print("="*60)
@@ -432,13 +487,20 @@ def main():
     # 过滤掉已存在的输出文件
     pdf_files = [f for f in pdf_files if not os.path.basename(f).endswith('_origin.pdf')]
 
+    # 根据过滤参数处理文件列表
+    pdf_files = filter_pdf_files(pdf_files, args.filter)
+
     if not pdf_files:
         print(f"\n❌ 在目录中未找到 PDF 文件: {PDF_DIR}")
+        if args.filter.lower() != 'all':
+            print(f"   提示：当前过滤参数为 '{args.filter}'")
         sys.exit(1)
 
     # 显示配置信息
     print(f"\n📁 PDF 目录: {PDF_DIR}")
     print(f"📁 输出目录: {OUTPUT_DIR}")
+    if args.filter.lower() != 'all':
+        print(f"🔍 过滤参数: {args.filter}")
     print(f"\n📄 找到 {len(pdf_files)} 个 PDF 文件:")
     for i, pdf in enumerate(pdf_files, 1):
         file_size = os.path.getsize(pdf) / 1024 / 1024
